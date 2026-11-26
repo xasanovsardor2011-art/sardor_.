@@ -1,3 +1,4 @@
+
 import asyncio
 import os
 import re
@@ -14,23 +15,28 @@ from aiogram.fsm.context import FSMContext
 from openai import AsyncOpenAI
 
 
+# ==================================
+# SOZLAMALAR
+# ==================================
 
+load_dotenv()
 
 TOKEN = os.getenv("BOT_TOKEN")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 if not TOKEN:
     raise ValueError("BOT_TOKEN topilmadi!")
 
-if not OPENAI_API_KEY:
-    raise ValueError("OPENAI_API_KEY topilmadi!")
+if not GROQ_API_KEY:
+    raise ValueError("GROQ_API_KEY topilmadi!")
 
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
 
-client = AsyncOpenAI(api_key=OPENAI_API_KEY)
-dp = Dispatcher()
-
+client = AsyncOpenAI(
+    api_key=GROQ_API_KEY,
+    base_url="https://api.groq.com/openai/v1"
+)
 
 
 # ==================================
@@ -161,7 +167,7 @@ async def get_subject_topic(message: Message, state: FSMContext):
 @dp.message(Form.pages)
 async def get_pages(message: Message, state: FSMContext):
 
-    pages = re.search(r"\d+", message.text)
+    pages = re.search(r"\d+", message.text or "")
 
     if not pages:
         await message.answer(
@@ -177,6 +183,7 @@ async def get_pages(message: Message, state: FSMContext):
             "❗ Betlar soni 1 dan 20 gacha bo‘lishi kerak."
         )
         return
+
     await state.update_data(pages=pages)
 
     await state.set_state(Form.language)
@@ -188,14 +195,12 @@ async def get_pages(message: Message, state: FSMContext):
 
 
 # ==================================
-# MARKDOWN BELGILARINI TOZALASH
+# MATNNI TOZALASH
 # ==================================
 
 def clean_text(text):
     text = re.sub(r"\*\*|__|`", "", text)
-
     text = re.sub(r"(?m)^#{1,6}\s*", "", text)
-
     text = re.sub(r"(?m)^\s*[-*]\s+", "• ", text)
 
     return text.strip()
@@ -206,6 +211,7 @@ def clean_text(text):
 # ==================================
 
 def split_text(text, limit=3900):
+
     parts = []
 
     while len(text) > limit:
@@ -226,55 +232,58 @@ def split_text(text, limit=3900):
 
 
 # ==================================
-# AI ORQALI ISH TAYYORLASH
+# GROQ AI ORQALI ISH TAYYORLASH
 # ==================================
 
 async def generate_text(data):
+
     work_type = data["work_type"]
     pages = data["pages"]
 
     prompt = f"""
-    Sen professional ta'limiy ishlar tayyorlovchi yordamchisan.
+Sen professional ta'limiy ishlar tayyorlovchi yordamchisan.
 
-    Quyidagi ma'lumotlar asosida to'liq va sifatli ish yoz.
+Quyidagi ma'lumotlar asosida to'liq va sifatli ish yoz.
 
-    ISH TURI: {work_type}
-    O'QUVCHI: {data['fullname']}
-    SINF VA MAKTAB: {data['school']}
-    FAN VA MAVZU: {data['subject_topic']}
-    BETLAR SONI: {pages}
-    TIL: {data['language']}
+ISH TURI: {work_type}
+O'QUVCHI: {data['fullname']}
+SINF VA MAKTAB: {data['school']}
+FAN VA MAVZU: {data['subject_topic']}
+BETLAR SONI: {pages}
+TIL: {data['language']}
 
-    TALABLAR:
+TALABLAR:
 
-    1. Ishni mavzuga mos qilib to'liq yoz.
-    2. Faqat reja yoki qisqa ma'lumot bilan cheklanma.
-    3. Kirish, asosiy qism va xulosa bo'lsin.
-    4. Foydalanilgan adabiyotlar ro'yxatini qo'sh.
-    5. Har bir betni alohida ajrat.
-    6. Betlarni quyidagicha belgilagin:
+1. Ishni mavzuga mos qilib to'liq yoz.
+2. Faqat reja yoki qisqa ma'lumot bilan cheklanma.
+3. Kirish, asosiy qism va xulosa bo'lsin.
+4. Foydalanilgan adabiyotlar ro'yxatini qo'sh.
+5. Har bir betni alohida ajrat.
+6. Betlarni quyidagicha belgilagin:
 
-    📄 1-BET
-    Matn...
+📄 1-BET
+Matn...
 
-    📄 2-BET
-    Matn...
+📄 2-BET
+Matn...
 
-    7. So'ralgan betlar soniga mos ravishda yoz.
-    8. Har bir bet mazmunli va yetarlicha batafsil bo'lsin.
-    9. Ism, sinf, maktab va fan ma'lumotlarini boshida ko'rsat.
-    10. Matnda **, ##, __ kabi Markdown belgilaridan foydalanma.
-    11. Sarlavhalar oddiy, tushunarli va chiroyli bo'lsin.
-    12. Mavzuga mos emojilarni me'yorida ishlat.
-    13. O'zbek tilida grammatik xatolarsiz yoz.
-    14. Bir xil gaplarni takrorlama.
-    15. Haqiqiy bo'lmagan manbalarni to'qib chiqarma.
+7. So'ralgan betlar soniga mos ravishda yoz.
+8. Har bir bet mazmunli va yetarlicha batafsil bo'lsin.
+9. Ism, sinf, maktab va fan ma'lumotlarini boshida ko'rsat.
+10. Matnda Markdown belgilaridan foydalanma.
+11. Sarlavhalar oddiy, tushunarli va chiroyli bo'lsin.
+12. Mavzuga mos emojilarni me'yorida ishlat.
+13. O'zbek tilida grammatik xatolarsiz yoz.
+14. Bir xil gaplarni takrorlama.
+15. Haqiqiy bo'lmagan manbalarni to'qib chiqarma.
 
-    Ishni tayyor holatda yozishni boshlagin.
-    """
+Ishni tayyor holatda yozishni boshlagin.
+"""
 
     response = await client.chat.completions.create(
-        model="gpt-4o-mini",
+
+        model="llama-3.3-70b-versatile",
+
         messages=[
             {
                 "role": "system",
@@ -285,12 +294,15 @@ async def generate_text(data):
                 "content": prompt
             }
         ],
+
         max_tokens=7000
     )
 
     result = response.choices[0].message.content
 
-    return clean_text(result or "Ishni tayyorlashda xatolik yuz berdi.")
+    return clean_text(
+        result or "Ishni tayyorlashda xatolik yuz berdi."
+    )
 
 
 # ==================================
@@ -299,16 +311,48 @@ async def generate_text(data):
 
 @dp.message(Form.language)
 async def get_language(message: Message, state: FSMContext):
+
     await state.update_data(language=message.text)
-    await message.answer("⏳ Ma'lumotlaringiz qabul qilindi. 1 daqiqa kutib turing...")
+
+    await message.answer(
+        "⏳ Ma'lumotlaringiz qabul qilindi.\n"
+        "AI ish tayyorlamoqda, biroz kuting..."
+    )
+
     data = await state.get_data()
-    result = await generate_text(data)
-    await message.answer(result)
-    await state.clear()
+
+    try:
+
+        result = await generate_text(data)
+
+        for part in split_text(result):
+            await message.answer(part)
+
+    except Exception as e:
+
+        print("AI XATOLIGI:", repr(e))
+
+        await message.answer(
+            "❌ AI bilan bog'lanishda xatolik yuz berdi.\n\n"
+            "Birozdan keyin qayta urinib ko'ring."
+        )
+
+    finally:
+
+        await state.clear()
+
+
+# ==================================
+# BOTNI ISHGA TUSHIRISH
+# ==================================
+
 async def main():
+
     print("REFERENT AI ISHGA TUSHDI!")
+
     await dp.start_polling(bot)
 
 
 if __name__ == "__main__":
+
     asyncio.run(main())
