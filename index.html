@@ -66,6 +66,41 @@ function setLang(v){lang=v;document.documentElement.lang=v;document.querySelecto
 function openModal(title,body){$("modalTitle").textContent=title;$("modalBody").innerHTML=body;$("modal").classList.add("show")}
 function details(id){let j=jobs.find(x=>x.id===id);openModal(j.title,`<p class="company">${j.company} · ${j.location}</p><p class="detail">${j.desc}</p><p><b>${t("salary")}:</b> ${j.salary}</p><p><b>${t("type")}:</b> ${t(j.type.toLowerCase())}</p><button class="primary" onclick="alert('Demo only: candidate accounts and applications will be enabled after the backend is connected.')">${t("apply")}</button>`)}
 function postForm(){openModal(t("postTitle"),`<p class="detail">${t("postIntro")}</p><form id="jobForm" class="form-grid"><div class="field full"><label>${t("jobTitle")} *</label><input name="title" required></div><div class="field"><label>${t("companyName")} *</label><input name="company" required></div><div class="field"><label>${t("jobLocation")} *</label><input name="location" required></div><div class="field"><label>${t("category")}</label><select name="category"><option>Technology</option><option>Marketing</option><option>Design</option><option>Finance</option><option>Operations</option></select></div><div class="field"><label>${t("workType")}</label><select name="type"><option>Remote</option><option>Hybrid</option><option>On-site</option></select></div><div class="field"><label>${t("salaryRange")}</label><input name="salary"></div><div class="field"><label>${t("email")} *</label><input name="email" type="email" required></div><div class="field full"><button class="primary" type="submit">${t("submit")}</button></div></form>`);$("jobForm").addEventListener("submit",e=>{e.preventDefault();let d=new FormData(e.target);let title=d.get("title"),company=d.get("company"),location=d.get("location"),email=d.get("email");openModal(title,`<p class="detail">${t("preview")}</p><p><b>${company}</b><br>${location}<br>${email}</p><p class="detail">This preview is not published to a live server. Connect the backend before accepting real applications.</p><button class="primary" onclick="document.getElementById('modal').classList.remove('show')">${t("close")}</button>`);});}
-$("lang").addEventListener("change",e=>setLang(e.target.value));$("searchBtn").onclick=render;$("query").onkeydown=e=>{if(e.key==="Enter")render()};$("place").onkeydown=e=>{if(e.key==="Enter")render()};$("resetBtn").onclick=()=>{$("query").value="";$("place").value="";category="All";document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("active",b.dataset.category==="All"));render()};$("filters").onclick=e=>{let b=e.target.closest("button[data-category]");if(!b)return;category=b.dataset.category;document.querySelectorAll("#filters button").forEach(x=>x.classList.toggle("active",x===b));render()};$("postTop").onclick=$("postSide").onclick=postForm;$("profileBtn").onclick=()=>openModal(t("profileTitle"),`<p class="detail">${t("profileIntro")}</p>`);$("close").onclick=()=>$("modal").classList.remove("show");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.remove("show")};$("year").textContent=new Date().getFullYear();setLang("en");
+$("lang").addEventListener("change",e=>setLang(e.target.value));$("searchBtn").onclick=render;$("query").onkeydown=e=>{if(e.key==="Enter")render()};$("place").onkeydown=e=>{if(e.key==="Enter")render()};$("resetBtn").onclick=()=>{$("query").value="";$("place").value="";category="All";document.querySelectorAll("#filters button").forEach(b=>b.classList.toggle("active",b.dataset.category==="All"));render()};$("filters").onclick=e=>{let b=e.target.closest("button[data-category]");if(!b)return;category=b.dataset.category;document.querySelectorAll("#filters button").forEach(x=>x.classList.toggle("active",x===b));render()};$("postTop").onclick=$("postSide").onclick=postForm;$("profileBtn").onclick=()=>openModal(t("profileTitle"),`<p class="detail">${t("profileIntro")}</p>`);$("close").onclick=()=>$("modal").classList.remove("show");$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.remove("show")};$("year").textContent=new Date().getFullYear();setLang("en")
+  loadJobsFromSupabase();
+  async function loadJobsFromSupabase(){
+  const URL = "https://hcsfpswlfllzkslogyhs.supabase.co/rest/v1/";
+  const KEY = "sb_publishable_48VSQsTs_vnmHu1Zy2Jw3w_iZhTw3P2";
+
+  try {
+    const r = await fetch(URL + "/rest/v1/jobs?select=*&status=eq.approved", {
+      headers: {
+        apikey: KEY,
+        Authorization: "Bearer " + KEY
+      }
+    });
+
+    if (!r.ok) throw new Error("Ulanish xatosi");
+
+    const data = await r.json();
+
+    jobs.splice(0, jobs.length, ...data.map(j => ({
+      id: j.id,
+      title: j.title,
+      company: j.company,
+      location: j.location,
+      category: j.category || "Technology",
+      type: j.employment_type || "Remote",
+      salary: j.salary || "Kelishiladi",
+      initials: (j.company || "WB").slice(0, 2),
+      desc: j.description || ""
+    })));
+
+    render();
+  } catch(e) {
+    console.log(e);
+  }
+}
 </script>
-</body></html>
+</body>
+</html>
